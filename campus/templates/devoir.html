@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block contenu %}
+<p class="qui">Connecté : <strong>{{ lecteur }}</strong></p>
+<h1>Devoir n° {{ numero }}</h1>
+<dl>
+  <dt>Auteur</dt><dd>{{ auteur }}</dd>
+  <dt>Titre</dt><dd>{{ devoir.titre }}</dd>
+  <dt>Contenu</dt><dd>{{ devoir.contenu }}</dd>
+  <dt>Note</dt><dd>{{ devoir.note }}</dd>
+  <dt>Empreinte du dépôt</dt><dd>{{ empreinte }}</dd>
+</dl>
+<a class="bouton" href="/">Changer d'étudiant</a>
+{% endblock %}

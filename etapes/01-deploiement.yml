@@ -1,0 +1,49 @@
+# TP 2 : publier le site sur Internet à chaque push.
+# Une ligne qui commence par # est un commentaire : GitHub l'ignore.
+
+# Nom affiché dans l'onglet Actions.
+name: 01 - Premier déploiement
+
+# QUAND le workflow démarre.
+on:
+  push:                  # à chaque envoi de code...
+    branches: [main]     # ...mais seulement sur la branche main
+  workflow_dispatch:     # et aussi à la main, avec le bouton "Run workflow"
+
+# DROITS donnés au workflow : le strict nécessaire (moindre privilège).
+permissions:
+  contents: read         # lire le code du dépôt
+  pages: write           # publier sur GitHub Pages
+  id-token: write        # prouver son identité avec un jeton temporaire, sans mot de passe
+
+# TRAVAUX à exécuter.
+jobs:
+  publier:                        # identifiant du job, choisi par nous
+    name: Publier le site         # nom affiché à l'écran
+    runs-on: ubuntu-latest        # OÙ : une machine Linux neuve, prêtée par GitHub
+    environment:                  # cible du déploiement
+      name: github-pages          # environnement créé par GitHub pour Pages
+      url: ${{ steps.publication.outputs.page_url }}   # adresse du site, affichée dans le run
+
+    # ÉTAPES, exécutées dans l'ordre. Si l'une échoue, le job s'arrête.
+    steps:
+      # 1. Copier le code du dépôt sur la machine, qui est vide au départ.
+      - uses: actions/checkout@v7            # "uses" : une action déjà écrite, ici par GitHub
+
+      # 2. Écrire dans la page le numéro du commit et le nom du dépôt.
+      - name: Marquer la version
+        # "run" : des commandes Linux. sed remplace un texte par un autre dans un fichier.
+        # GITHUB_SHA est le numéro du commit, on garde ses 7 premiers caractères.
+        # GITHUB_REPOSITORY est le nom du dépôt : compte/nom-du-depot.
+        run: |
+          sed -i "s/VERSION_LOCALE/${GITHUB_SHA::7}/" site/index.html
+          sed -i "s|DEPOT_LOCAL|$GITHUB_REPOSITORY|" site/index.html
+
+      # 3. Emballer le dossier "site" dans un artefact, le paquet à publier.
+      - uses: actions/upload-pages-artifact@v5
+        with:                                # paramètres de l'action
+          path: site                         # dossier à emballer
+
+      # 4. Publier ce paquet sur GitHub Pages.
+      - id: publication                      # nom de l'étape, utilisé plus haut pour lire l'adresse
+        uses: actions/deploy-pages@v5

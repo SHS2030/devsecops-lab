@@ -1,0 +1,139 @@
+# TP 3 : contrôler d'abord, publier ensuite.
+# Trois contrôles en parallèle -> une porte GO / NO-GO -> la publication.
+
+name: 02 - Pipeline DevSecOps
+
+# QUAND le workflow démarre.
+on:
+  push:
+    branches: [main]     # à chaque envoi de code sur main
+  pull_request:          # à chaque Pull Request, avant la fusion
+  workflow_dispatch:     # à la main, avec le bouton "Run workflow"
+
+# DROITS par défaut : tous les jobs peuvent seulement lire le code.
+permissions:
+  contents: read
+
+jobs:
+  # ------------------------------------------------------------------
+  # CONTRÔLE 1 : les règles d'accès sont-elles respectées ?
+  # ------------------------------------------------------------------
+  tests:
+    name: Tests d'accès
+    runs-on: ubuntu-latest                     # une machine Linux neuve
+    steps:
+      - uses: actions/checkout@v7              # copier le code sur la machine
+      - uses: actions/setup-python@v7          # installer Python
+        with:
+          python-version: "3.13"               # version de Python voulue
+      - run: pip install -r requirements-dev.txt   # installer les outils du projet
+      - run: python -m pytest -v               # lancer les tests ; un échec arrête le job
+
+  # ------------------------------------------------------------------
+  # CONTRÔLE 2 : SAST, lire le code sans l'exécuter
+  # ------------------------------------------------------------------
+  sast:
+    name: Analyse du code (SAST)
+    runs-on: ubuntu-latest                     # une autre machine : rien n'est partagé
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements-dev.txt
+      - run: bandit -r campus -ll              # -r : tout le dossier ; -ll : gravité moyenne et haute
+
+  # ------------------------------------------------------------------
+  # CONTRÔLE 3 : une clé ou un mot de passe traîne-t-il dans Git ?
+  # ------------------------------------------------------------------
+  secrets:
+    name: Recherche de secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0                       # récupérer TOUT l'historique, pas seulement le dernier commit
+      # Lancer Gitleaks dans un conteneur Docker :
+      #   --rm       supprime le conteneur à la fin
+      #   -v         donne au conteneur l'accès au dossier du dépôt
+      #   git        analyse l'historique Git
+      #   --redact   masque les secrets trouvés dans le journal
+      #   --verbose  affiche le détail de chaque découverte
+      - run: docker run --rm -v "$PWD:/depot" zricethezav/gitleaks:v8.30.1 git /depot --redact --verbose
+
+  # ------------------------------------------------------------------
+  # LA PORTE : GO seulement si les trois contrôles ont réussi
+  # ------------------------------------------------------------------
+  porte:
+    name: Porte de sécurité
+    needs: [tests, sast, secrets]              # attendre la fin des trois contrôles
+    if: always()                               # décider même si un contrôle a échoué
+    runs-on: ubuntu-latest
+    steps:
+      - name: Décider GO ou NO-GO
+        env:                                   # résultat de chaque contrôle : success, failure, skipped...
+          TESTS: ${{ needs.tests.result }}
+          SAST: ${{ needs.sast.result }}
+          SECRETS: ${{ needs.secrets.result }}
+        run: |
+          # On part de GO ; un seul résultat différent de "success" donne NO-GO.
+          DECISION="GO"
+          for resultat in "$TESTS" "$SAST" "$SECRETS"; do
+            if [ "$resultat" != "success" ]; then DECISION="NO-GO"; fi
+          done
+
+          # Afficher un tableau dans le journal et dans le résumé du run.
+          {
+            echo "## Décision : $DECISION"
+            echo "| Contrôle | Résultat |"
+            echo "|---|---|"
+            echo "| Tests d'accès | $TESTS |"
+            echo "| Analyse du code | $SAST |"
+            echo "| Recherche de secrets | $SECRETS |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+          # Dernière ligne : le job échoue si la décision n'est pas GO.
+          [ "$DECISION" = "GO" ]
+
+  # ------------------------------------------------------------------
+  # LA PUBLICATION : seulement après un GO, et seulement depuis main
+  # ------------------------------------------------------------------
+  publier:
+    name: Publier le site
+    needs: porte                               # attendre la porte ; si elle est rouge, ce job est ignoré
+    if: github.ref == 'refs/heads/main'        # ne jamais publier depuis une Pull Request
+    runs-on: ubuntu-latest
+    permissions:                               # seul ce job reçoit le droit de publier
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publication.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Marquer la version               # écrire le numéro du commit et le dépôt dans la page
+        run: |
+          sed -i "s/VERSION_LOCALE/${GITHUB_SHA::7}/" site/index.html
+          sed -i "s|DEPOT_LOCAL|$GITHUB_REPOSITORY|" site/index.html
+      - uses: actions/upload-pages-artifact@v5 # emballer le dossier "site"
+        with:
+          path: site
+      - id: publication                        # publier le paquet
+        uses: actions/deploy-pages@v5
+      - name: Vérifier la version réellement en ligne
+        env:
+          ADRESSE: ${{ steps.publication.outputs.page_url }}
+        run: |
+          # Lire le site jusqu'à 12 fois, toutes les 10 secondes,
+          # jusqu'à y trouver le numéro du commit qui vient d'être publié.
+          for essai in $(seq 1 12); do
+            if curl -sL "$ADRESSE?essai=$essai" | grep -q "${GITHUB_SHA::7}"; then
+              echo "OK : la version ${GITHUB_SHA::7} est en ligne sur $ADRESSE"
+              exit 0
+            fi
+            echo "Essai $essai : pas encore à jour, on attend 10 s"
+            sleep 10
+          done
+          echo "ÉCHEC : la version attendue n'est pas en ligne"
+          exit 1

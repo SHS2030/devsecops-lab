@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block contenu %}
+<h1>Qui êtes-vous ?</h1>
+{% for identifiant, nom in etudiants.items() %}
+<a class="bouton" href="/connexion/{{ identifiant }}">{{ nom }}</a>
+{% endfor %}
+{% endblock %}

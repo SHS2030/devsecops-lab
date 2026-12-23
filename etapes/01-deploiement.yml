@@ -43,7 +43,10 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:                                # paramètres de l'action
           path: site                         # dossier à emballer
+          name: site-${{ github.run_attempt }}   # nom unique : permet de relancer le run
 
       # 4. Publier ce paquet sur GitHub Pages.
       - id: publication                      # nom de l'étape, utilisé plus haut pour lire l'adresse
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: site-${{ github.run_attempt }}   # le paquet de l'étape 3

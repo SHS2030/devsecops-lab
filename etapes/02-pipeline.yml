@@ -119,8 +119,11 @@ jobs:
       - uses: actions/upload-pages-artifact@v5 # emballer le dossier "site"
         with:
           path: site
+          name: site-${{ github.run_attempt }} # nom unique : permet de relancer le run
       - id: publication                        # publier le paquet
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: site-${{ github.run_attempt }}
       - name: Vérifier la version réellement en ligne
         env:
           ADRESSE: ${{ steps.publication.outputs.page_url }}

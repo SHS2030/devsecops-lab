@@ -1,4 +1,4 @@
-"""Données fictives du portail : aucun vrai étudiant, aucun vrai devoir."""
+"""Données d'exemple du portail."""
 
 ETUDIANTS = {
     "awa": "Awa Ndiaye",

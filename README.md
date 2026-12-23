@@ -2,7 +2,7 @@
 
 Master 1 RSS, SUPDECO Dakar · Professeur : Souleymane H. Maizaboura
 
-Produit fictif **CampusDevoirs**, volontairement vulnérable : une vitrine statique (`site/`), publiée au TP 2, et un portail Python (`campus/`), qui ira plus tard sur Google Cloud. Toutes les données sont inventées : n'y mettez rien de réel.
+Application de TP **CampusDevoirs**, volontairement vulnérable : une vitrine statique (`site/`), publiée au TP 2, et un portail Python (`campus/`), qui ira plus tard sur Google Cloud. Ce sont des données d'exemple : n'y mettez aucune information personnelle.
 
 ## TP 1 · Monter le labo et attaquer
 

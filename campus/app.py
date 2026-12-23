@@ -1,4 +1,4 @@
-"""CampusDevoirs : portail fictif de consultation des devoirs.
+"""CampusDevoirs : portail de consultation des devoirs.
 
 ATTENTION : cette version est volontairement vulnérable (TP DevSecOps).
 """
